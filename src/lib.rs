@@ -163,10 +163,7 @@ impl PackedRequest {
             .authority()
             .map(|a| a.as_str().as_bytes().to_vec())
             .or_else(|| req.headers().get("host").map(|v| v.as_bytes().to_vec()));
-        let path = uri
-            .path_and_query()
-            .map(|pq| pq.as_str())
-            .unwrap_or("/");
+        let path = uri.path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
         let path = if path.is_empty() { "/" } else { path };
         let headers = collect_headers(req.headers());
         let body = req.body().as_ref().to_vec();
@@ -244,17 +241,22 @@ impl PackedRequest {
             self.path.as_slice()
         };
         let path_str = std::str::from_utf8(path).map_err(|_| DecodeError::InvalidPath)?;
-        let uri = path_str.parse::<Uri>().map_err(|_| DecodeError::InvalidPath)?;
+        let uri = path_str
+            .parse::<Uri>()
+            .map_err(|_| DecodeError::InvalidPath)?;
 
-        let mut builder = Request::builder().method(method).uri(uri).version(Version::HTTP_11);
+        let mut builder = Request::builder()
+            .method(method)
+            .uri(uri)
+            .version(Version::HTTP_11);
         let mut has_host = false;
         let mut has_content_length = false;
         for header in &self.headers {
             if eq_ignore_ascii_case(&header.name, b"transfer-encoding") {
                 continue;
             }
-            let name = HeaderName::from_bytes(&header.name)
-                .map_err(|_| DecodeError::InvalidHeaderName)?;
+            let name =
+                HeaderName::from_bytes(&header.name).map_err(|_| DecodeError::InvalidHeaderName)?;
             let value = HeaderValue::from_bytes(&header.value)
                 .map_err(|_| DecodeError::InvalidHeaderValue)?;
             if eq_ignore_ascii_case(&header.name, b"host") {
@@ -348,8 +350,8 @@ impl PackedResponse {
             if eq_ignore_ascii_case(&header.name, b"transfer-encoding") {
                 continue;
             }
-            let name = HeaderName::from_bytes(&header.name)
-                .map_err(|_| DecodeError::InvalidHeaderName)?;
+            let name =
+                HeaderName::from_bytes(&header.name).map_err(|_| DecodeError::InvalidHeaderName)?;
             let value = HeaderValue::from_bytes(&header.value)
                 .map_err(|_| DecodeError::InvalidHeaderValue)?;
             if eq_ignore_ascii_case(&header.name, b"content-length") {
@@ -457,8 +459,8 @@ impl Decoder {
 }
 
 pub mod packetizer {
-    use super::{decode, encode_message, EncodeError, PackedMessage};
     use super::stream::{decode_frame, encode_frame, StreamDecodeError, StreamFrame};
+    use super::{decode, encode_message, EncodeError, PackedMessage};
     use message_packetizer::SignableMessage;
 
     #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -481,9 +483,7 @@ pub mod packetizer {
             decode(&self.payload)
         }
 
-        pub fn from_request<B: AsRef<[u8]>>(
-            req: &http::Request<B>,
-        ) -> Result<Self, EncodeError> {
+        pub fn from_request<B: AsRef<[u8]>>(req: &http::Request<B>) -> Result<Self, EncodeError> {
             Ok(Self {
                 payload: super::encode_request(req)?,
             })
@@ -857,11 +857,7 @@ fn read_bytes(bytes: &[u8], offset: &mut usize) -> Result<Option<Vec<u8>>, Decod
     Ok(data)
 }
 
-fn read_raw(
-    bytes: &[u8],
-    offset: &mut usize,
-    len: u64,
-) -> Result<Option<Vec<u8>>, DecodeError> {
+fn read_raw(bytes: &[u8], offset: &mut usize, len: u64) -> Result<Option<Vec<u8>>, DecodeError> {
     let len = usize::try_from(len).map_err(|_| DecodeError::LengthOverflow)?;
     if bytes.len() < *offset + len {
         return Ok(None);

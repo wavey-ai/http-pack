@@ -10,7 +10,8 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use std::sync::Arc;
 
 fn generate_self_signed_cert() -> (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>) {
-    let CertifiedKey { cert, key_pair } = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    let CertifiedKey { cert, key_pair } =
+        rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
     let cert_der = CertificateDer::from(cert.der().to_vec());
     let key_der = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key_pair.serialize_der()));
     (vec![cert_der], key_der)
@@ -175,7 +176,10 @@ async fn h3_request_pack_roundtrip() {
         .unwrap();
 
     let mut stream = send_request.send_request(request).await.unwrap();
-    stream.send_data(Bytes::from("h3 request body")).await.unwrap();
+    stream
+        .send_data(Bytes::from("h3 request body"))
+        .await
+        .unwrap();
     stream.finish().await.unwrap();
 
     let response = stream.recv_response().await.unwrap();
@@ -216,7 +220,10 @@ async fn h3_response_pack_roundtrip() {
                 .unwrap();
 
             stream.send_response(response).await.unwrap();
-            stream.send_data(Bytes::from("h3 response body")).await.unwrap();
+            stream
+                .send_data(Bytes::from("h3 response body"))
+                .await
+                .unwrap();
             stream.finish().await.unwrap();
         }
     });

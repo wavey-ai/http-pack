@@ -4,7 +4,9 @@ use bytes::Bytes;
 use h2::client;
 use h2::server;
 use http::{Method, Request, Response, StatusCode};
-use http_pack::{decode_request, decode_response, encode_request, encode_response, PackedRequest, HttpVersion};
+use http_pack::{
+    decode_request, decode_response, encode_request, encode_response, HttpVersion, PackedRequest,
+};
 use tokio::net::{TcpListener, TcpStream};
 
 /// Test that we can pack an HTTP/2 request with body
@@ -47,10 +49,7 @@ async fn h2_request_pack_roundtrip() {
             assert_eq!(decoded.version, HttpVersion::H2);
 
             // Send response
-            let response = Response::builder()
-                .status(StatusCode::OK)
-                .body(())
-                .unwrap();
+            let response = Response::builder().status(StatusCode::OK).body(()).unwrap();
             let mut send = respond.send_response(response, false).unwrap();
             send.send_data(Bytes::from("ok"), true).unwrap();
         }
@@ -73,7 +72,9 @@ async fn h2_request_pack_roundtrip() {
         .unwrap();
 
     let (response, mut send_body) = h2.send_request(request, false).unwrap();
-    send_body.send_data(Bytes::from(r#"{"hello":"world"}"#), true).unwrap();
+    send_body
+        .send_data(Bytes::from(r#"{"hello":"world"}"#), true)
+        .unwrap();
 
     let response = response.await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);

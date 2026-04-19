@@ -163,11 +163,11 @@ impl H1StreamDecoder {
                         (header, body_kind)
                     }
                     H1MessageKind::Response => {
-                        let (status, header_len, headers) =
-                            match parse_response_headers(&self.buf)? {
-                                Some(value) => value,
-                                None => return Ok(()),
-                            };
+                        let (status, header_len, headers) = match parse_response_headers(&self.buf)?
+                        {
+                            Some(value) => value,
+                            None => return Ok(()),
+                        };
                         self.buf.advance(header_len);
                         let body_kind = body_kind_from_headers(&headers)?;
                         let header = StreamHeaders::Response(StreamResponseHeaders {
@@ -264,12 +264,10 @@ fn decode_message_from_prefix(
     kind: H1MessageKind,
 ) -> Result<Option<(PackedMessage, usize)>, H1DecodeError> {
     match kind {
-        H1MessageKind::Request => decode_request_from_prefix(bytes).map(|opt| {
-            opt.map(|(req, consumed)| (PackedMessage::Request(req), consumed))
-        }),
-        H1MessageKind::Response => decode_response_from_prefix(bytes).map(|opt| {
-            opt.map(|(resp, consumed)| (PackedMessage::Response(resp), consumed))
-        }),
+        H1MessageKind::Request => decode_request_from_prefix(bytes)
+            .map(|opt| opt.map(|(req, consumed)| (PackedMessage::Request(req), consumed))),
+        H1MessageKind::Response => decode_response_from_prefix(bytes)
+            .map(|opt| opt.map(|(resp, consumed)| (PackedMessage::Response(resp), consumed))),
     }
 }
 
@@ -538,8 +536,8 @@ fn read_chunked_frame(
                     *phase = ChunkPhase::Trailers;
                     continue;
                 }
-                let size = usize::try_from(size)
-                    .map_err(|_| H1DecodeError::InvalidChunkedEncoding)?;
+                let size =
+                    usize::try_from(size).map_err(|_| H1DecodeError::InvalidChunkedEncoding)?;
                 *phase = ChunkPhase::Data { remaining: size };
             }
             ChunkPhase::Data { remaining } => {
@@ -659,7 +657,8 @@ fn decode_chunked_body(bytes: &[u8]) -> Result<Option<(Vec<u8>, usize)>, H1Decod
             break;
         }
 
-        let size_usize = usize::try_from(size).map_err(|_| H1DecodeError::InvalidChunkedEncoding)?;
+        let size_usize =
+            usize::try_from(size).map_err(|_| H1DecodeError::InvalidChunkedEncoding)?;
         if bytes.len() < offset + size_usize + 2 {
             return Ok(None);
         }

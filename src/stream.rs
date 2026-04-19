@@ -3,7 +3,7 @@ use http::{HeaderName, HeaderValue, Method, Request, Response, StatusCode};
 use std::collections::HashSet;
 
 use crate::{
-    HeaderField, HttpVersion, PackedRequest, PackedResponse, MAX_HEADERS, DecodeError, EncodeError,
+    DecodeError, EncodeError, HeaderField, HttpVersion, PackedRequest, PackedResponse, MAX_HEADERS,
 };
 
 const STREAM_MAGIC: [u8; 4] = *b"HPKS";
@@ -86,10 +86,7 @@ impl StreamHeaders {
             .authority()
             .map(|a| a.as_str().as_bytes().to_vec())
             .or_else(|| req.headers().get("host").map(|v| v.as_bytes().to_vec()));
-        let path = uri
-            .path_and_query()
-            .map(|pq| pq.as_str())
-            .unwrap_or("/");
+        let path = uri.path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
         let path = if path.is_empty() { "/" } else { path };
         let headers = collect_headers(req.headers());
 
@@ -288,13 +285,12 @@ pub fn decode_frame_from_prefix(
             }
             let kind = StreamKind::from_byte(bytes[offset])?;
             offset += 1;
-            let http_version = HttpVersion::from_byte(bytes[offset])
-                .map_err(|err| match err {
-                    DecodeError::UnsupportedHttpVersion(v) => {
-                        StreamDecodeError::UnsupportedHttpVersion(v)
-                    }
-                    _ => StreamDecodeError::UnsupportedHttpVersion(0),
-                })?;
+            let http_version = HttpVersion::from_byte(bytes[offset]).map_err(|err| match err {
+                DecodeError::UnsupportedHttpVersion(v) => {
+                    StreamDecodeError::UnsupportedHttpVersion(v)
+                }
+                _ => StreamDecodeError::UnsupportedHttpVersion(0),
+            })?;
             offset += 1;
 
             match kind {
@@ -386,7 +382,10 @@ pub fn decode_frame_from_prefix(
             let data = Bytes::copy_from_slice(&bytes[offset..offset + len]);
             offset += len;
 
-            Ok(Some((StreamFrame::Body(StreamBody { stream_id, data }), offset)))
+            Ok(Some((
+                StreamFrame::Body(StreamBody { stream_id, data }),
+                offset,
+            )))
         }
         FRAME_END => {
             if bytes.len() < offset + 1 {
@@ -409,7 +408,9 @@ pub struct StreamDecoder {
 
 impl StreamDecoder {
     pub fn new() -> Self {
-        Self { buf: BytesMut::new() }
+        Self {
+            buf: BytesMut::new(),
+        }
     }
 
     pub fn push(&mut self, data: &[u8]) {
@@ -446,8 +447,12 @@ pub enum StreamRebuildError {
 impl std::fmt::Display for StreamRebuildError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            StreamRebuildError::MissingHeaders(id) => write!(f, "missing headers for stream {}", id),
-            StreamRebuildError::DuplicateHeaders(id) => write!(f, "duplicate headers for stream {}", id),
+            StreamRebuildError::MissingHeaders(id) => {
+                write!(f, "missing headers for stream {}", id)
+            }
+            StreamRebuildError::DuplicateHeaders(id) => {
+                write!(f, "duplicate headers for stream {}", id)
+            }
             StreamRebuildError::InvalidFrame => write!(f, "invalid frame order"),
             StreamRebuildError::InvalidMethod => write!(f, "invalid method"),
             StreamRebuildError::InvalidPath => write!(f, "invalid path"),
@@ -466,7 +471,9 @@ pub struct Http1StreamRebuilder {
 
 impl Http1StreamRebuilder {
     pub fn new() -> Self {
-        Self { streams: HashSet::new() }
+        Self {
+            streams: HashSet::new(),
+        }
     }
 
     pub fn push_frame(&mut self, frame: StreamFrame) -> Result<Vec<Bytes>, StreamRebuildError> {
@@ -570,7 +577,8 @@ fn build_http1_request_headers(req: &StreamRequestHeaders) -> Result<Vec<u8>, St
 fn build_http1_response_headers(
     resp: &StreamResponseHeaders,
 ) -> Result<Vec<u8>, StreamRebuildError> {
-    let status = StatusCode::from_u16(resp.status).map_err(|_| StreamRebuildError::InvalidStatus)?;
+    let status =
+        StatusCode::from_u16(resp.status).map_err(|_| StreamRebuildError::InvalidStatus)?;
     let reason = status.canonical_reason().unwrap_or("");
 
     let mut out = Vec::new();
@@ -618,7 +626,11 @@ fn write_chunk_size(len: usize, out: &mut Vec<u8>) {
     }
     while value > 0 {
         let digit = (value & 0xF) as u8;
-        let ch = if digit < 10 { b'0' + digit } else { b'A' + (digit - 10) };
+        let ch = if digit < 10 {
+            b'0' + digit
+        } else {
+            b'A' + (digit - 10)
+        };
         idx -= 1;
         buf[idx] = ch;
         value >>= 4;
@@ -798,7 +810,7 @@ impl StreamKind {
 
 #[cfg(feature = "body")]
 pub mod body {
-    use super::{StreamFrame, StreamHeaders, StreamBody, StreamEnd, StreamEncodeError};
+    use super::{StreamBody, StreamEncodeError, StreamEnd, StreamFrame, StreamHeaders};
     use bytes::Buf;
     use http::{Request, Response};
     use http_body::Body;
@@ -817,8 +829,8 @@ pub mod body {
     {
         let (parts, mut body) = req.into_parts();
         let request = Request::from_parts(parts, ());
-        let headers = StreamHeaders::from_request(stream_id, &request)
-            .map_err(StreamEncodeError::Encode)?;
+        let headers =
+            StreamHeaders::from_request(stream_id, &request).map_err(StreamEncodeError::Encode)?;
         emit(StreamFrame::Headers(headers)).map_err(StreamEncodeError::Emit)?;
 
         while let Some(frame) = body
@@ -887,7 +899,7 @@ pub mod body {
 
 #[cfg(feature = "h3")]
 pub mod h3 {
-    use super::{StreamFrame, StreamHeaders, StreamBody, StreamEnd, StreamEncodeError};
+    use super::{StreamBody, StreamEncodeError, StreamEnd, StreamFrame, StreamHeaders};
     use bytes::Buf;
     use h3::quic::RecvStream;
 
@@ -902,12 +914,16 @@ pub mod h3 {
         B: Buf,
         F: FnMut(StreamFrame) -> Result<(), E>,
     {
-        let headers = StreamHeaders::from_request(stream_id, &req)
-            .map_err(StreamEncodeError::Encode)?;
+        let headers =
+            StreamHeaders::from_request(stream_id, &req).map_err(StreamEncodeError::Encode)?;
         emit(StreamFrame::Headers(headers)).map_err(StreamEncodeError::Emit)?;
 
         loop {
-            match stream.recv_data().await.map_err(StreamEncodeError::H3Stream)? {
+            match stream
+                .recv_data()
+                .await
+                .map_err(StreamEncodeError::H3Stream)?
+            {
                 Some(mut chunk) => {
                     let remaining = chunk.remaining();
                     if remaining == 0 {
@@ -939,12 +955,16 @@ pub mod h3 {
         B: Buf,
         F: FnMut(StreamFrame) -> Result<(), E>,
     {
-        let headers = StreamHeaders::from_response(stream_id, &resp)
-            .map_err(StreamEncodeError::Encode)?;
+        let headers =
+            StreamHeaders::from_response(stream_id, &resp).map_err(StreamEncodeError::Encode)?;
         emit(StreamFrame::Headers(headers)).map_err(StreamEncodeError::Emit)?;
 
         loop {
-            match stream.recv_data().await.map_err(StreamEncodeError::H3Stream)? {
+            match stream
+                .recv_data()
+                .await
+                .map_err(StreamEncodeError::H3Stream)?
+            {
                 Some(mut chunk) => {
                     let remaining = chunk.remaining();
                     if remaining == 0 {
@@ -1029,9 +1049,7 @@ mod tests {
         });
 
         let mut rebuilder = Http1StreamRebuilder::new();
-        let head = rebuilder
-            .push_frame(StreamFrame::Headers(headers))
-            .unwrap();
+        let head = rebuilder.push_frame(StreamFrame::Headers(headers)).unwrap();
         let head_str = String::from_utf8(head[0].to_vec()).unwrap();
         assert!(head_str.starts_with("POST /upload HTTP/1.1\r\n"));
         assert!(head_str.contains("transfer-encoding: chunked\r\n"));

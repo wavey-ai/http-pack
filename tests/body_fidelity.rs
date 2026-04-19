@@ -53,7 +53,10 @@ fn h1_request_body_all_bytes() {
 
     assert_eq!(decoded.version, HttpVersion::Http11);
     assert_eq!(decoded.body.len(), 256, "Body length mismatch");
-    assert_eq!(decoded.body, body_data, "Body content mismatch - not byte-for-byte identical");
+    assert_eq!(
+        decoded.body, body_data,
+        "Body content mismatch - not byte-for-byte identical"
+    );
 }
 
 #[test]
@@ -104,7 +107,11 @@ fn h1_request_body_large() {
     let encoded = encode_request(&req).unwrap();
     let decoded = decode_request(&encoded).unwrap();
 
-    assert_eq!(decoded.body.len(), body_data.len(), "Large body length mismatch");
+    assert_eq!(
+        decoded.body.len(),
+        body_data.len(),
+        "Large body length mismatch"
+    );
     assert_eq!(decoded.body, body_data, "Large body content mismatch");
 }
 
@@ -191,7 +198,11 @@ fn h2_request_body_large() {
     let encoded = encode_request(&req).unwrap();
     let decoded = decode_request(&encoded).unwrap();
 
-    assert_eq!(decoded.body.len(), body_data.len(), "H2 large body length mismatch");
+    assert_eq!(
+        decoded.body.len(),
+        body_data.len(),
+        "H2 large body length mismatch"
+    );
     assert_eq!(decoded.body, body_data, "H2 large body content mismatch");
 }
 
@@ -263,7 +274,11 @@ fn h3_request_body_large() {
     let encoded = encode_request(&req).unwrap();
     let decoded = decode_request(&encoded).unwrap();
 
-    assert_eq!(decoded.body.len(), body_data.len(), "H3 large body length mismatch");
+    assert_eq!(
+        decoded.body.len(),
+        body_data.len(),
+        "H3 large body length mismatch"
+    );
     assert_eq!(decoded.body, body_data, "H3 large body content mismatch");
 }
 
@@ -331,9 +346,18 @@ fn response_body_identical_across_protocols() {
     let decoded_h2 = decode_response(&encode_response(&resp_h2).unwrap()).unwrap();
     let decoded_h3 = decode_response(&encode_response(&resp_h3).unwrap()).unwrap();
 
-    assert_eq!(decoded_h1.body, decoded_h2.body, "Response H1 vs H2 body mismatch");
-    assert_eq!(decoded_h2.body, decoded_h3.body, "Response H2 vs H3 body mismatch");
-    assert_eq!(decoded_h1.body, body_data, "Response body doesn't match original");
+    assert_eq!(
+        decoded_h1.body, decoded_h2.body,
+        "Response H1 vs H2 body mismatch"
+    );
+    assert_eq!(
+        decoded_h2.body, decoded_h3.body,
+        "Response H2 vs H3 body mismatch"
+    );
+    assert_eq!(
+        decoded_h1.body, body_data,
+        "Response body doesn't match original"
+    );
 }
 
 // ============= Specific byte patterns =============
@@ -384,7 +408,8 @@ fn body_single_byte_each_value() {
         let decoded = decode_request(&encode_request(&req).unwrap()).unwrap();
         assert_eq!(
             decoded.body, body_data,
-            "Single byte 0x{:02X} corrupted", byte_val
+            "Single byte 0x{:02X} corrupted",
+            byte_val
         );
     }
 }
