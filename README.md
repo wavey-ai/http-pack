@@ -4,8 +4,8 @@
 
 Binary framing for HTTP requests/responses so they can be relayed as a stream-decodable payload.
 
-The format is designed to carry HTTP/1.1, H2, or H3 messages after TLS termination, then rebuild
-HTTP/1.1 requests or responses on the receiving side.
+The format carries HTTP/1.1, H2, or H3 messages after TLS termination. The
+receiver then rebuilds HTTP/1.1 requests or responses.
 
 ## Format (v1)
 
@@ -52,8 +52,8 @@ if let PackedMessage::Request(packed) = decoded {
 }
 ```
 
-The HTTP/1.1 reconstruction helpers drop `transfer-encoding` and add a `content-length` when
-missing so the resulting request/response is valid in HTTP/1.1 form.
+The HTTP/1.1 reconstruction helpers remove `transfer-encoding`. If necessary,
+they add `content-length` to make a valid HTTP/1.1 request or response.
 
 ## Streaming frames
 
