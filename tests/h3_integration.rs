@@ -18,10 +18,14 @@ fn generate_self_signed_cert() -> (Vec<CertificateDer<'static>>, PrivateKeyDer<'
 }
 
 fn server_config(certs: Vec<CertificateDer<'static>>, key: PrivateKeyDer<'static>) -> ServerConfig {
-    let mut config = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(certs, key)
-        .unwrap();
+    let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .with_no_client_auth()
+    .with_single_cert(certs, key)
+    .unwrap();
     config.alpn_protocols = vec![b"h3".to_vec()];
 
     let mut server_config = quinn::ServerConfig::with_crypto(Arc::new(
@@ -36,10 +40,14 @@ fn server_config(certs: Vec<CertificateDer<'static>>, key: PrivateKeyDer<'static
 }
 
 fn client_config() -> ClientConfig {
-    let mut config = rustls::ClientConfig::builder()
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
-        .with_no_client_auth();
+    let mut config = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .dangerous()
+    .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
+    .with_no_client_auth();
     config.alpn_protocols = vec![b"h3".to_vec()];
 
     ClientConfig::new(Arc::new(
@@ -99,7 +107,7 @@ impl rustls::client::danger::ServerCertVerifier for SkipServerVerification {
 /// Test HTTP/3 request packing with real QUIC connection
 #[tokio::test]
 async fn h3_request_pack_roundtrip() {
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .ok(); // Ignore if already installed
 
@@ -192,7 +200,7 @@ async fn h3_request_pack_roundtrip() {
 /// Test HTTP/3 response packing
 #[tokio::test]
 async fn h3_response_pack_roundtrip() {
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .ok(); // Ignore if already installed
 
